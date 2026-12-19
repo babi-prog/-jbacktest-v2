@@ -1,0 +1,45 @@
+{
+  "defaults": {
+    "lot_step": 0.01,
+    "min_lot": 0.01,
+    "max_lot": 100.0,
+    "commission_per_lot_per_side": 0.0
+  },
+  "symbols": {
+    "XAUUSD": {
+      "contract_size": 100,
+      "tick_size": 0.01,
+      "spread": 0.30,
+      "leverage": 100,
+      "decimals": 2
+    },
+    "EURUSD": {
+      "contract_size": 100000,
+      "tick_size": 0.00001,
+      "spread": 0.0001,
+      "leverage": 100,
+      "decimals": 5
+    },
+    "GBPUSD": {
+      "contract_size": 100000,
+      "tick_size": 0.00001,
+      "spread": 0.00012,
+      "leverage": 100,
+      "decimals": 5
+    },
+    "BTCUSD": {
+      "contract_size": 1,
+      "tick_size": 0.01,
+      "spread": 20.0,
+      "leverage": 10,
+      "decimals": 2
+    },
+    "NAS100": {
+      "contract_size": 1,
+      "tick_size": 0.1,
+      "spread": 1.0,
+      "leverage": 20,
+      "decimals": 1
+    }
+  }
+}

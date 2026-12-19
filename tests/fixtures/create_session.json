@@ -1,0 +1,6 @@
+{
+  "symbol": "XAUUSD",
+  "start_ts": "2024-03-01T08:00:00Z",
+  "view_tf": "15m",
+  "initial_balance": 10000.0
+}

@@ -131,23 +131,24 @@ class ParquetStore:
     def _fallback_meta(self, symbol: str, path: Path) -> SymbolMeta:
         source = _lit(str(path))
         with self._lock:
-            row = self._con.execute(
+            rows = self._con.execute(
                 "SELECT count(*), epoch(min(ts)), epoch(max(ts)) "
                 f"FROM read_parquet({source})"
-            ).fetchone()
-            median = self._con.execute(
+            ).fetchall()
+            medians = self._con.execute(
                 "SELECT median(delta) FROM ("
                 "  SELECT epoch(ts) - lag(epoch(ts)) OVER (ORDER BY ts) AS delta"
                 f"  FROM (SELECT ts FROM read_parquet({source}) ORDER BY ts LIMIT 1000)"
                 ") WHERE delta IS NOT NULL"
-            ).fetchone()
-        rows = int(row[0] or 0)
+            ).fetchall()
+        count, first_ts, last_ts = rows[0]
+        timeframe_s = medians[0][0] if medians else None
         return SymbolMeta(
             symbol=symbol,
-            timeframe_s=int(median[0]) if median and median[0] is not None else 0,
-            rows=rows,
-            first_ts=int(row[1]) if row[1] is not None else 0,
-            last_ts=int(row[2]) if row[2] is not None else 0,
+            timeframe_s=int(timeframe_s) if timeframe_s is not None else 0,
+            rows=int(count or 0),
+            first_ts=int(first_ts) if first_ts is not None else 0,
+            last_ts=int(last_ts) if last_ts is not None else 0,
         )
 
     # ------------------------------------------------------------------ reads
@@ -159,8 +160,8 @@ class ParquetStore:
             "ORDER BY ts LIMIT 1"
         )
         with self._lock:
-            row = self._con.execute(sql, [int(ts)]).fetchone()
-        return int(row[0]) if row else None
+            rows = self._con.execute(sql, [int(ts)]).fetchall()
+        return int(rows[0][0]) if rows else None
 
     def iter_bars(
         self,
