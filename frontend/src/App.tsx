@@ -98,6 +98,9 @@ export default function App() {
   const requestCloseAll = (): void => {
     if (useTradeStore.getState().positions.length > 0) setConfirmCloseAll(true);
   };
+  const goToTrade = (entryTs: number): void => {
+    feed.goToTrade(entryTs);
+  };
   const showDialog = newSessionOpen || sessionId === null;
   useAppHotkeys({
     replay,
@@ -134,6 +137,7 @@ export default function App() {
             onToggle={() => setBottomOpen((open) => !open)}
             spec={spec}
             onRequestCloseAll={requestCloseAll}
+            onGoToTrade={goToTrade}
           />
         }
         statusBar={<StatusBar />}

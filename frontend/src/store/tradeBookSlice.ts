@@ -1,6 +1,7 @@
 /** Server book mirroring and replay-frame event/state processing. */
 
 import type { EngineEvent, StepResponse } from "../api/types";
+import { useJournalStore } from "./journalStore";
 import { applyLastPriceToDraft } from "../lib/tradeDraft";
 import {
   eventMarker,
@@ -109,6 +110,9 @@ export function createBookActions(
       if (events.length === 0) return false;
       const state = get();
       const result = collectEvents(events, state);
+      if (events.some((event) => event.type === "close")) {
+        useJournalStore.getState().bumpCloseVersion();
+      }
       if (result.changed) {
         set({
           markers: result.markers,

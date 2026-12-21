@@ -4,6 +4,12 @@ import type {
   ApiErrorBody,
   CandleList,
   CreateSessionRequest,
+  JournalEquity,
+  JournalSession,
+  JournalStats,
+  JournalTrade,
+  JournalTradeList,
+  JournalTradePatch,
   HealthOut,
   JumpRequest,
   OrderPatch,
@@ -81,6 +87,80 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) throw await readError(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export function listJournalSessions(): Promise<JournalSession[]> {
+  return request<JournalSession[]>("/api/journal/sessions");
+}
+
+export interface ListJournalTradesParams {
+  sessionId?: string;
+  symbol?: string;
+  limit?: number;
+  offset?: number;
+  sort?: "exit_ts" | "entry_ts" | "pnl_net";
+  order?: "asc" | "desc";
+}
+
+export function listJournalTrades(
+  params: ListJournalTradesParams = {},
+): Promise<JournalTradeList> {
+  const query = new URLSearchParams();
+  if (params.sessionId) query.set("session_id", params.sessionId);
+  if (params.symbol) query.set("symbol", params.symbol);
+  query.set("limit", String(params.limit ?? 100));
+  query.set("offset", String(params.offset ?? 0));
+  query.set("sort", params.sort ?? "exit_ts");
+  query.set("order", params.order ?? "desc");
+  return request<JournalTradeList>(`/api/journal/trades?${query.toString()}`);
+}
+
+export function getJournalTrade(id: number): Promise<JournalTrade> {
+  return request<JournalTrade>(`/api/journal/trades/${id}`);
+}
+
+export function patchJournalTrade(
+  id: number,
+  body: JournalTradePatch,
+): Promise<JournalTrade> {
+  return request<JournalTrade>(`/api/journal/trades/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export interface JournalStatsParams {
+  sessionId?: string;
+  symbol?: string;
+}
+
+export function getJournalStats(
+  params: JournalStatsParams = {},
+): Promise<JournalStats> {
+  const query = new URLSearchParams();
+  if (params.sessionId) query.set("session_id", params.sessionId);
+  if (params.symbol) query.set("symbol", params.symbol);
+  const suffix = query.toString();
+  return request<JournalStats>(
+    `/api/journal/stats${suffix ? `?${suffix}` : ""}`,
+  );
+}
+
+export function getJournalEquity(params: {
+  sessionId?: string;
+  maxPoints?: number;
+}): Promise<JournalEquity> {
+  const query = new URLSearchParams();
+  if (params.sessionId) query.set("session_id", params.sessionId);
+  query.set("max_points", String(params.maxPoints ?? 1500));
+  return request<JournalEquity>(`/api/journal/equity?${query.toString()}`);
+}
+
+export function journalExportUrl(sessionId?: string): string {
+  const query = new URLSearchParams();
+  if (sessionId) query.set("session_id", sessionId);
+  const suffix = query.toString();
+  return `${apiBase()}/api/journal/export.csv${suffix ? `?${suffix}` : ""}`;
 }
 
 export function getHealth(): Promise<HealthOut> {

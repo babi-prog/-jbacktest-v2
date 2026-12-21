@@ -42,6 +42,7 @@ export interface CandleFeed {
   changeTimeframe: (viewTf: string) => Promise<void>;
   getRecentCandles: (count?: number) => Candle[];
   getDraftCandles: (count?: number) => Candle[];
+  goToTrade: (entryTs: number) => void;
 }
 
 export function useCandleFeed(
@@ -281,6 +282,20 @@ export function useCandleFeed(
     return pickVisibleTail(buffer, range, count);
   }
 
+  function goToTrade(entryTs: number): void {
+    const buffer = bufferRef.current;
+    const chart = chartRef.current;
+    if (!buffer || !chart) return;
+    const candles = buffer.toArray();
+    if (candles.length === 0) return;
+    let index = candles.findIndex((candle) => candle.t >= entryTs);
+    if (index < 0) index = candles.length - 1;
+    const visible = 120;
+    const from = Math.max(0, index - Math.floor(visible / 2));
+    const to = from + visible + 6;
+    chart.setVisibleLogicalRange({ from, to });
+  }
+
   return {
     onVisibleLogicalRangeChange: history.onVisibleLogicalRangeChange,
     step: performStep,
@@ -291,5 +306,6 @@ export function useCandleFeed(
     changeTimeframe,
     getRecentCandles,
     getDraftCandles,
+    goToTrade,
   };
 }

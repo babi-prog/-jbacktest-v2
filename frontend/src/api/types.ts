@@ -236,3 +236,88 @@ export interface ApiErrorBody {
   detail: string;
   code: string;
 }
+
+export interface JournalSession {
+  id: string;
+  symbol: string;
+  start_ts: number;
+  initial_balance: number;
+  created_at: number;
+  trade_count: number;
+  net_pnl: number;
+}
+
+export interface JournalTrade {
+  id: number;
+  session_id: string;
+  engine_trade_id: number;
+  symbol: string;
+  side: Side;
+  qty: number;
+  entry_ts: number;
+  entry_price: number;
+  exit_ts: number;
+  exit_price: number;
+  exit_reason: string;
+  pnl_gross: number;
+  commission: number;
+  pnl_net: number;
+  r_multiple: number | null;
+  risk_amount: number;
+  mae: number;
+  mfe: number;
+  bars_held: number;
+  notes: string;
+  tags: string[];
+}
+
+export interface JournalTradeList {
+  items: JournalTrade[];
+  total: number;
+}
+
+export interface JournalTradePatch {
+  notes?: string;
+  tags?: string[];
+}
+
+export interface SideStats {
+  trades: number;
+  win_rate: number;
+  net_pnl: number;
+}
+
+export interface JournalStats {
+  trades: number;
+  wins: number;
+  losses: number;
+  win_rate: number;
+  net_pnl: number;
+  gross_profit: number;
+  gross_loss: number;
+  profit_factor: number | null;
+  expectancy: number;
+  avg_win: number;
+  avg_loss: number;
+  avg_r: number | null;
+  best_trade: number;
+  worst_trade: number;
+  max_drawdown_abs: number;
+  max_drawdown_pct: number;
+  max_consecutive_wins: number;
+  max_consecutive_losses: number;
+  avg_bars_held: number;
+  long_stats: SideStats;
+  short_stats: SideStats;
+}
+
+export interface EquityPoint {
+  t: number;
+  equity: number;
+  balance: number;
+  dd_pct: number;
+}
+
+export interface JournalEquity {
+  points: EquityPoint[];
+}
