@@ -126,11 +126,15 @@ export default function App() {
           <SidePanel
             onClose={closeSide}
             onCreateDraft={createDraft}
-            onRequestCloseAll={requestCloseAll}
           />
         }
         bottomPanel={
-          <BottomPanel open={bottomOpen} onToggle={() => setBottomOpen((open) => !open)} />
+          <BottomPanel
+            open={bottomOpen}
+            onToggle={() => setBottomOpen((open) => !open)}
+            spec={spec}
+            onRequestCloseAll={requestCloseAll}
+          />
         }
         statusBar={<StatusBar />}
         sideOpen={sideOpen}

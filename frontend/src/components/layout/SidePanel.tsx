@@ -1,11 +1,10 @@
-/** 320px side panel: session details, order ticket and positions/orders. */
+/** 320px side panel: session details, order ticket and account summary. */
 
 import type { Account, Order, Position, Side, SymbolSpec } from "../../api/types";
 import { formatMoney, formatUtcDateTime, SESSION_LABELS } from "../../lib/format";
 import type { MarketSession } from "../../lib/format";
 import { useSessionStore } from "../../store/sessionStore";
 import { OrderTicket } from "../trade/OrderTicket";
-import { PositionsPanel } from "../trade/PositionsPanel";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -121,13 +120,11 @@ function PanelHeader({ onClose }: { onClose?: () => void }) {
 interface SidePanelProps {
   onClose?: () => void;
   onCreateDraft: (side: Side) => void;
-  onRequestCloseAll: () => void;
 }
 
 export function SidePanel({
   onClose,
   onCreateDraft,
-  onRequestCloseAll,
 }: SidePanelProps) {
   const symbol = useSessionStore((state) => state.symbol);
   const symbols = useSessionStore((state) => state.symbols);
@@ -146,7 +143,6 @@ export function SidePanel({
       <PanelHeader onClose={onClose} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-xs">
         <OrderTicket spec={spec} onCreateDraft={onCreateDraft} />
-        <PositionsPanel spec={spec} onRequestCloseAll={onRequestCloseAll} />
         <AccountSection account={account} positions={positions} pendingOrders={pendingOrders} />
         <InstrumentSection symbol={symbol} baseTfS={baseTfS} viewTf={viewTf} spec={spec} />
         <CursorSection cursorTs={cursorTs} marketSession={marketSession} />
