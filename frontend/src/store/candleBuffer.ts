@@ -110,6 +110,21 @@ export class CandleBuffer {
     return this.at(this.count - 1)?.t ?? null;
   }
 
+  newestCandle(): Candle | null {
+    return this.at(this.count - 1) ?? null;
+  }
+
+  tail(count: number): Candle[] {
+    const limit = Math.max(0, Math.floor(count));
+    const start = Math.max(0, this.count - limit);
+    const result: Candle[] = [];
+    for (let index = start; index < this.count; index += 1) {
+      const candle = this.at(index);
+      if (candle) result.push(candle);
+    }
+    return result;
+  }
+
   toArray(): Candle[] {
     const result: Candle[] = [];
     for (let index = 0; index < this.count; index += 1) {

@@ -5,6 +5,8 @@ import type { RefObject } from "react";
 
 import type { SymbolSpec } from "../../api/types";
 import { useSessionStore } from "../../store/sessionStore";
+import { useTradeBoxInteraction } from "./useTradeBoxInteraction";
+import { useTradeOverlaySync } from "./useTradeOverlaySync";
 import {
   useLightweightChart,
   type ChartController,
@@ -27,6 +29,8 @@ export function ChartViewport({
     spec,
     onVisibleLogicalRangeChange,
   });
+  useTradeOverlaySync(controllerRef, spec);
+  useTradeBoxInteraction(containerRef, controllerRef, spec);
 
   const sessionId = useSessionStore((state) => state.sessionId);
   const loading = useSessionStore((state) => state.loading);

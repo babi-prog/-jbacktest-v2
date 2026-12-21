@@ -75,6 +75,77 @@ export interface Order {
   risk_pct: number | null;
 }
 
+export type PendingOrder = Order;
+
+export interface PreviewResult {
+  qty: number;
+  risk_amount: number;
+  reward_amount: number | null;
+  rr: number | null;
+  margin: number;
+  valid: boolean;
+  reason: string | null;
+}
+
+export interface OrderDraft {
+  side: Side;
+  type: OrderType;
+  entry: number;
+  sl: number | null;
+  tp: number | null;
+  riskPct: number;
+}
+
+export interface OrderRequest {
+  side: Side;
+  type: OrderType;
+  entry_price?: number | null;
+  sl?: number | null;
+  tp?: number | null;
+  risk_pct?: number | null;
+  qty?: number | null;
+}
+
+export interface OrderPatch {
+  price?: number | null;
+  sl?: number | null;
+  tp?: number | null;
+}
+
+export interface PositionPatch {
+  sl?: number | null;
+  tp?: number | null;
+}
+
+export interface OrderResult {
+  order: PendingOrder | null;
+  fill: Fill | null;
+  state: SessionState;
+}
+
+export interface OrderState {
+  order: PendingOrder;
+  state: SessionState;
+}
+
+export interface StateOnly {
+  state: SessionState;
+}
+
+export interface TradeCloseResult {
+  trade: Trade;
+  state: SessionState;
+}
+
+export interface PositionState {
+  position: Position;
+  state: SessionState;
+}
+
+export interface JumpRequest {
+  to_ts: number;
+}
+
 export interface Fill {
   order_id: number | null;
   position_id: number;
@@ -109,6 +180,8 @@ export interface ReplayEvent {
   ts: number;
   payload: Record<string, unknown>;
 }
+
+export type EngineEvent = ReplayEvent;
 
 export interface SessionState {
   session_id: string;

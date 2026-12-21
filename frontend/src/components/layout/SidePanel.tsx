@@ -1,9 +1,11 @@
-/** 320px side panel: read-only session details and placeholders for later phases. */
+/** 320px side panel: session details, order ticket and positions/orders. */
 
+import type { Account, Order, Position, Side, SymbolSpec } from "../../api/types";
 import { formatMoney, formatUtcDateTime, SESSION_LABELS } from "../../lib/format";
 import type { MarketSession } from "../../lib/format";
-import type { Account, Order, Position, SymbolSpec } from "../../api/types";
 import { useSessionStore } from "../../store/sessionStore";
+import { OrderTicket } from "../trade/OrderTicket";
+import { PositionsPanel } from "../trade/PositionsPanel";
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -15,7 +17,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function sessionLabel(value: string | null): string {
-  if (!value) return "—";
+  if (!value) return "-";
   return SESSION_LABELS[value as MarketSession] ?? value;
 }
 
@@ -28,27 +30,39 @@ function SectionTitle({ children }: { children: string }) {
 }
 
 function InstrumentSection({
-  symbol, baseTfS, viewTf, spec,
-}: { symbol: string | null; baseTfS: number | null; viewTf: string | null; spec: SymbolSpec | null }) {
+  symbol,
+  baseTfS,
+  viewTf,
+  spec,
+}: {
+  symbol: string | null;
+  baseTfS: number | null;
+  viewTf: string | null;
+  spec: SymbolSpec | null;
+}) {
   return (
     <section>
       <SectionTitle>Instrument</SectionTitle>
       <div className="rounded border border-slate-800 bg-slate-950/50 px-2 py-1">
-        <Row label="Symbol" value={symbol ?? "—"} />
-        <Row label="Base TF" value={baseTfS ? `${baseTfS}s` : "—"} />
-        <Row label="View TF" value={viewTf ?? "—"} />
-        <Row label="Tick size" value={spec ? String(spec.tick_size) : "—"} />
-        <Row label="Decimals" value={spec ? String(spec.decimals) : "—"} />
-        <Row label="Spread" value={spec ? String(spec.spread) : "—"} />
-        <Row label="Leverage" value={spec ? `1:${spec.leverage}` : "—"} />
+        <Row label="Symbol" value={symbol ?? "-"} />
+        <Row label="Base TF" value={baseTfS ? `${baseTfS}s` : "-"} />
+        <Row label="View TF" value={viewTf ?? "-"} />
+        <Row label="Tick size" value={spec ? String(spec.tick_size) : "-"} />
+        <Row label="Decimals" value={spec ? String(spec.decimals) : "-"} />
+        <Row label="Spread" value={spec ? String(spec.spread) : "-"} />
+        <Row label="Leverage" value={spec ? `1:${spec.leverage}` : "-"} />
       </div>
     </section>
   );
 }
 
 function CursorSection({
-  cursorTs, marketSession,
-}: { cursorTs: number | null; marketSession: string | null }) {
+  cursorTs,
+  marketSession,
+}: {
+  cursorTs: number | null;
+  marketSession: string | null;
+}) {
   return (
     <section>
       <SectionTitle>Replay cursor</SectionTitle>
@@ -61,11 +75,17 @@ function CursorSection({
 }
 
 function AccountSection({
-  account, positions, pendingOrders,
-}: { account: Account | null; positions: Position[]; pendingOrders: Order[] }) {
+  account,
+  positions,
+  pendingOrders,
+}: {
+  account: Account | null;
+  positions: Position[];
+  pendingOrders: Order[];
+}) {
   return (
     <section>
-      <SectionTitle>Account (read-only)</SectionTitle>
+      <SectionTitle>Account</SectionTitle>
       <div className="rounded border border-slate-800 bg-slate-950/50 px-2 py-1">
         <Row label="Balance" value={formatMoney(account?.balance)} />
         <Row label="Equity" value={formatMoney(account?.equity)} />
@@ -91,14 +111,24 @@ function PanelHeader({ onClose }: { onClose?: () => void }) {
           className="rounded px-1.5 py-0.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-200 lg:hidden"
           onClick={onClose}
         >
-          ✕
+          ×
         </button>
       ) : null}
     </div>
   );
 }
 
-export function SidePanel({ onClose }: { onClose?: () => void }) {
+interface SidePanelProps {
+  onClose?: () => void;
+  onCreateDraft: (side: Side) => void;
+  onRequestCloseAll: () => void;
+}
+
+export function SidePanel({
+  onClose,
+  onCreateDraft,
+  onRequestCloseAll,
+}: SidePanelProps) {
   const symbol = useSessionStore((state) => state.symbol);
   const symbols = useSessionStore((state) => state.symbols);
   const baseTfS = useSessionStore((state) => state.baseTfS);
@@ -109,21 +139,17 @@ export function SidePanel({ onClose }: { onClose?: () => void }) {
   const positions = useSessionStore((state) => state.positions);
   const pendingOrders = useSessionStore((state) => state.pendingOrders);
   const info = symbols.find((item) => item.symbol === symbol) ?? null;
+  const spec = info?.spec ?? null;
 
   return (
     <aside className="flex h-full w-[320px] flex-col border-r border-slate-800 bg-slate-900/95">
       <PanelHeader onClose={onClose} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-xs">
-        <InstrumentSection symbol={symbol} baseTfS={baseTfS} viewTf={viewTf} spec={info?.spec ?? null} />
-        <CursorSection cursorTs={cursorTs} marketSession={marketSession} />
+        <OrderTicket spec={spec} onCreateDraft={onCreateDraft} />
+        <PositionsPanel spec={spec} onRequestCloseAll={onRequestCloseAll} />
         <AccountSection account={account} positions={positions} pendingOrders={pendingOrders} />
-        <section className="rounded border border-dashed border-slate-800 p-3 text-slate-500">
-          <p className="font-medium text-slate-400">Trading desk</p>
-          <p className="mt-1 leading-relaxed">
-            Order entry, positions and trade analytics arrive in a later phase.
-            This build focuses on replay transport and chart rendering.
-          </p>
-        </section>
+        <InstrumentSection symbol={symbol} baseTfS={baseTfS} viewTf={viewTf} spec={spec} />
+        <CursorSection cursorTs={cursorTs} marketSession={marketSession} />
       </div>
     </aside>
   );

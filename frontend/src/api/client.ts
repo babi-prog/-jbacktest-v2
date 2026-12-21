@@ -5,10 +5,20 @@ import type {
   CandleList,
   CreateSessionRequest,
   HealthOut,
+  JumpRequest,
+  OrderPatch,
+  OrderRequest,
+  OrderResult,
+  OrderState,
+  PositionPatch,
+  PositionState,
+  PreviewResult,
   SessionState,
+  StateOnly,
   StepRequest,
   StepResponse,
   SymbolInfo,
+  TradeCloseResult,
   ViewTfPatch,
 } from "./types";
 
@@ -133,4 +143,77 @@ export function patchSession(
     method: "PATCH",
     body: JSON.stringify(body),
   });
+}
+
+export function jump(
+  sessionId: string,
+  body: JumpRequest,
+): Promise<StepResponse> {
+  return request<StepResponse>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/jump`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+}
+
+export function previewOrder(
+  sessionId: string,
+  body: OrderRequest,
+  signal?: AbortSignal,
+): Promise<PreviewResult> {
+  return request<PreviewResult>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/orders/preview`,
+    { method: "POST", body: JSON.stringify(body), signal },
+  );
+}
+
+export function placeOrder(
+  sessionId: string,
+  body: OrderRequest,
+): Promise<OrderResult> {
+  return request<OrderResult>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/orders`,
+    { method: "POST", body: JSON.stringify(body) },
+  );
+}
+
+export function modifyOrder(
+  sessionId: string,
+  orderId: number,
+  body: OrderPatch,
+): Promise<OrderState> {
+  return request<OrderState>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/orders/${orderId}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
+}
+
+export function cancelOrder(
+  sessionId: string,
+  orderId: number,
+): Promise<StateOnly> {
+  return request<StateOnly>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/orders/${orderId}`,
+    { method: "DELETE" },
+  );
+}
+
+export function closePosition(
+  sessionId: string,
+  positionId: number,
+): Promise<TradeCloseResult> {
+  return request<TradeCloseResult>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/positions/${positionId}/close`,
+    { method: "POST" },
+  );
+}
+
+export function modifyPosition(
+  sessionId: string,
+  positionId: number,
+  body: PositionPatch,
+): Promise<PositionState> {
+  return request<PositionState>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/positions/${positionId}`,
+    { method: "PATCH", body: JSON.stringify(body) },
+  );
 }

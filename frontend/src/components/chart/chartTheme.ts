@@ -49,6 +49,7 @@ export function buildChartOptions(): DeepPartial<ChartOptions> {
     rightPriceScale: {
       borderColor: chartTheme.borderColor,
       scaleMargins: { top: 0.1, bottom: 0.1 },
+      minimumWidth: 150,
     },
     timeScale: {
       borderColor: chartTheme.borderColor,

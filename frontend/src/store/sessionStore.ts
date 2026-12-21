@@ -34,6 +34,7 @@ export interface SessionStoreState {
   loading: boolean;
   playing: boolean;
   speed: number;
+  inFlight: boolean;
   error: string | null;
   bufferLength: number;
   historyLoading: boolean;
@@ -46,6 +47,7 @@ export interface SessionStoreState {
   setLoading: (loading: boolean) => void;
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: number) => void;
+  setInFlight: (inFlight: boolean) => void;
   setError: (error: string | null) => void;
   setBufferLength: (length: number) => void;
   setHistoryLoading: (loading: boolean) => void;
@@ -114,6 +116,7 @@ export const useSessionStore = create<SessionStoreState>((set, get) => ({
   loading: false,
   playing: false,
   speed: 10,
+  inFlight: false,
   error: null,
   bufferLength: 0,
   historyLoading: false,
@@ -124,6 +127,7 @@ export const useSessionStore = create<SessionStoreState>((set, get) => ({
       ...sessionFields(session, viewTf),
       loading: true,
       playing: false,
+      inFlight: false,
       error: null,
       bufferLength: 0,
       historyLoading: false,
@@ -163,6 +167,7 @@ export const useSessionStore = create<SessionStoreState>((set, get) => ({
   setLoading: (loading) => set({ loading }),
   setPlaying: (playing) => set({ playing }),
   setSpeed: (speed) => set({ speed }),
+  setInFlight: (inFlight) => set({ inFlight }),
   setError: (error) => set({ error }),
   setBufferLength: (bufferLength) => set({ bufferLength }),
   setHistoryLoading: (historyLoading) => set({ historyLoading }),
