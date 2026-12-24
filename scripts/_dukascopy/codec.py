@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import lzma
+import re
 import struct
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
@@ -13,7 +14,9 @@ RECORD_SIZE = 20
 RECORD_FMT = ">3I2f"
 MS_PER_MINUTE = 60_000
 MS_PER_HOUR = 3_600_000
-PRICE_DIVISOR = 1000.0
+PRICE_DIVISORS: dict[str, float] = {"XAUUSD": 1000.0}
+PRICE_DIVISOR = PRICE_DIVISORS["XAUUSD"]
+SYMBOL_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 DATA_URL_TEMPLATE = (
     "https://datafeed.dukascopy.com/datafeed/{symbol}/{year:04d}/{month:02d}/"
@@ -40,8 +43,23 @@ class Bar(NamedTuple):
     volume: float
 
 
+def validate_symbol(symbol: str) -> str:
+    """Validate symbol syntax and restrict it to a known price divisor mapping."""
+    if not SYMBOL_RE.fullmatch(symbol):
+        raise ValueError(f"invalid symbol: {symbol!r}")
+    if symbol not in PRICE_DIVISORS:
+        raise ValueError(f"unsupported symbol: {symbol!r}")
+    return symbol
+
+
+def price_divisor_for(symbol: str) -> float:
+    """Return the Dukascopy price divisor for a supported symbol."""
+    return PRICE_DIVISORS[validate_symbol(symbol)]
+
+
 def build_hour_url(symbol: str, hour_utc: datetime) -> str:
     """Build the Dukascopy bi5 URL; the month path segment is 0-indexed."""
+    validate_symbol(symbol)
     if hour_utc.tzinfo is not None:
         hour_utc = hour_utc.astimezone(UTC)
     return DATA_URL_TEMPLATE.format(
@@ -63,7 +81,9 @@ def decompress_bi5(payload: bytes) -> bytes:
         raise ValueError(f"corrupt LZMA bi5 payload: {exc}") from exc
 
 
-def iter_ticks(raw: bytes, hour_start_ms: int) -> Iterator[Tick]:
+def iter_ticks(
+    raw: bytes, hour_start_ms: int, divisor: float = PRICE_DIVISOR
+) -> Iterator[Tick]:
     """Yield scaled ticks in input order from raw bi5 records."""
     if len(raw) % RECORD_SIZE != 0:
         LOGGER.error(
@@ -77,8 +97,8 @@ def iter_ticks(raw: bytes, hour_start_ms: int) -> Iterator[Tick]:
     ):
         yield Tick(
             ts_ms=hour_start_ms + offset_ms,
-            ask=ask_raw / PRICE_DIVISOR,
-            bid=bid_raw / PRICE_DIVISOR,
+            ask=ask_raw / divisor,
+            bid=bid_raw / divisor,
             ask_vol=float(ask_vol),
             bid_vol=float(bid_vol),
         )
@@ -89,21 +109,21 @@ def aggregate_ticks_to_m1(ticks: Iterable[Tick]) -> list[Bar]:
     # bucket layout: [open_ts, open, close_ts, close, high, low, volume]
     buckets: dict[int, list[float | int]] = {}
     for tick in ticks:
-        mid = (tick.ask + tick.bid) / 2.0
+        price = tick.bid
         bar_ts = (tick.ts_ms // MS_PER_MINUTE) * MS_PER_MINUTE
         volume = tick.ask_vol + tick.bid_vol
         acc = buckets.get(bar_ts)
         if acc is None:
-            buckets[bar_ts] = [tick.ts_ms, mid, tick.ts_ms, mid, mid, mid, volume]
+            buckets[bar_ts] = [tick.ts_ms, price, tick.ts_ms, price, price, price, volume]
             continue
         if tick.ts_ms < int(acc[0]):
             acc[0] = tick.ts_ms
-            acc[1] = mid
+            acc[1] = price
         if tick.ts_ms >= int(acc[2]):
             acc[2] = tick.ts_ms
-            acc[3] = mid
-        acc[4] = max(float(acc[4]), mid)
-        acc[5] = min(float(acc[5]), mid)
+            acc[3] = price
+        acc[4] = max(float(acc[4]), price)
+        acc[5] = min(float(acc[5]), price)
         acc[6] = float(acc[6]) + volume
     return [
         Bar(

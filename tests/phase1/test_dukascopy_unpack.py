@@ -18,6 +18,7 @@ from scripts.fetch_dukascopy import (
     decompress_bi5,
     fetch_hour,
     iter_ticks,
+    validate_symbol,
 )
 
 HOUR_URL = "https://example.invalid/datafeed/XAUUSD/2024/00/01/00h_ticks.bi5"
@@ -56,6 +57,19 @@ def _tick_record(offset_ms: int, mid_raw: int, ask_vol: float = 1.0, bid_vol: fl
 
 
 # ------------------------------------------------------------------ helpers
+@pytest.mark.parametrize(
+    "symbol", ["../XAUUSD", "a/b", "a\\b", "..", ".hidden", "a b", "", "XAU$USD"]
+)
+def test_invalid_symbol_rejected(symbol: str) -> None:
+    with pytest.raises(ValueError):
+        validate_symbol(symbol)
+
+
+def test_unsupported_symbol_rejected() -> None:
+    with pytest.raises(ValueError):
+        validate_symbol("EURUSD")
+
+
 def test_build_hour_url_zero_indexed_month() -> None:
     january = datetime(2024, 1, 5, 13, 0, tzinfo=UTC)
     assert build_hour_url("XAUUSD", january) == (
@@ -116,21 +130,21 @@ def test_m1_alignment() -> None:
     assert bars[1].close == 2003.0
 
 
-def test_ohlc_from_mid() -> None:
+def test_ohlc_from_bid() -> None:
     raw = make_bi5(
         [
-            make_record(0, 2000_000, 1998_000, 1.0, 1.0),  # mid 1999
-            make_record(1_000, 2004_000, 2000_000, 1.0, 1.0),  # mid 2002 (high)
-            make_record(2_000, 1998_000, 1994_000, 1.0, 1.0),  # mid 1996 (low, close)
+            make_record(0, 2000_000, 1998_000, 1.0, 1.0),  # bid 1998
+            make_record(1_000, 2004_000, 2000_000, 1.0, 1.0),  # bid 2000 (high)
+            make_record(2_000, 1998_000, 1994_000, 1.0, 1.0),  # bid 1994 (low, close)
         ]
     )
     bars = aggregate_ticks_to_m1(iter_ticks(decompress_bi5(raw), HOUR_START_MS))
     assert len(bars) == 1
     bar = bars[0]
-    assert bar.open == pytest.approx(1999.0, abs=1e-9)
-    assert bar.close == pytest.approx(1996.0, abs=1e-9)
-    assert bar.high == pytest.approx(2002.0, abs=1e-9)
-    assert bar.low == pytest.approx(1996.0, abs=1e-9)
+    assert bar.open == pytest.approx(1998.0, abs=1e-9)
+    assert bar.close == pytest.approx(1994.0, abs=1e-9)
+    assert bar.high == pytest.approx(2000.0, abs=1e-9)
+    assert bar.low == pytest.approx(1994.0, abs=1e-9)
 
 
 def test_volume_sum() -> None:

@@ -3,11 +3,12 @@
 Bar-construction contract (Section 2 of the phase brief):
 - bi5 payloads are LZMA (FORMAT_ALONE) streams of 20-byte big-endian records
   ``">3I2f"`` -> (time_ms_offset, ask_raw, bid_raw, ask_vol, bid_vol).
-- ``ask = ask_raw / 1000.0``, ``bid = bid_raw / 1000.0``, tick timestamp is
+- ``ask = ask_raw / divisor``, ``bid = bid_raw / divisor``, tick timestamp is
   ``hour_start_ms + time_ms_offset`` (int epoch ms UTC).
-- Bars are built from ``mid = (ask + bid) / 2.0`` keyed by
-  ``(tick_ts_ms // 60_000) * 60_000``: open = first mid in time order,
-  close = last mid, high = max, low = min, volume = sum(ask_vol + bid_vol).
+- Bars are built from ``bid = bid_raw / divisor`` keyed by
+  ``(tick_ts_ms // 60_000) * 60_000``: open = first bid in time order,
+  close = last bid, high = max, low = min, volume = sum(ask_vol + bid_vol).
+  Divisors are restricted to the validated symbol mapping (XAUUSD -> 1000.0).
 - Empty minutes are never emitted (no forward fill). Output ``ts`` is strictly
   ascending and unique, and bars are written atomically via ``.tmp`` +
   ``os.replace``. Existing final files are skipped.
@@ -16,8 +17,8 @@ Pre-flight findings from ``scripts/convert_raw_to_parquet.py`` and
 ``scripts/_converter/writer.py`` (the existing script wins on conflicts with
 the Section 2 defaults):
 - Output pattern/granularity: ONE unified file ``{out_dir}/{SYMBOL}.parquet``
-  (no monthly/daily partitions), staged at ``{SYMBOL}.parquet.tmp`` and
-  published with ``os.replace``; sidecars are ``.meta.json`` / ``.report.json``.
+  (no monthly/daily partitions), default ``output/data/{SYMBOL}.parquet``,
+  staged at ``{SYMBOL}.parquet.tmp`` and published with ``os.replace``.
 - Compression / row groups: ZSTD, ``ROW_GROUP_SIZE = 122_880`` rows.
 - Columns / dtypes: ``ts TIMESTAMPTZ`` (Arrow ``timestamp[us, tz=UTC]`` NOT NULL),
   then ``open, high, low, close, volume`` as ``DOUBLE`` NOT NULL, in that order.
@@ -55,6 +56,7 @@ from scripts._dukascopy.codec import (  # noqa: E402
     build_hour_url,
     decompress_bi5,
     iter_ticks,
+    validate_symbol,
 )
 from scripts._dukascopy.net import (  # noqa: E402
     BACKOFF_BASE_S,
@@ -73,7 +75,7 @@ from scripts._dukascopy.writer import (  # noqa: E402
 DEFAULT_CONCURRENCY = 10
 MAX_CONCURRENCY = 10
 REQUEST_TIMEOUT_S = 20.0
-DEFAULT_OUTPUT_DIR = Path("data/parquet/XAUUSD")
+DEFAULT_OUTPUT_DIR = Path("output/data")
 
 __all__ = [
     "BACKOFF_BASE_S",
@@ -102,6 +104,7 @@ __all__ = [
     "iter_ticks",
     "parse_args",
     "run",
+    "validate_symbol",
 ]
 
 LOGGER = logging.getLogger(__name__)
@@ -151,7 +154,7 @@ def _clamp_concurrency(value: int) -> int:
 
 
 async def _run(args: argparse.Namespace) -> int:
-    symbol = str(args.symbol)
+    symbol = validate_symbol(str(args.symbol))
     start = args.start if isinstance(args.start, date) else date.fromisoformat(args.start)
     end = args.end if isinstance(args.end, date) else date.fromisoformat(args.end)
     if not start < end:
@@ -191,7 +194,12 @@ async def _run(args: argparse.Namespace) -> int:
                     )
                     writer.write_day(bars)
                     days_written += 1
-        writer.close()
+            if failures:
+                raise RuntimeError(
+                    f"{len(failures)} hour(s) failed for {symbol}; "
+                    "aborting without publishing parquet"
+                )
+            writer.close()
     except Exception:
         writer.abort()
         raise
@@ -201,11 +209,11 @@ async def _run(args: argparse.Namespace) -> int:
         f"hours_404={len(not_found)} hours_failed={len(failures)} "
         f"days={days_written} -> {writer.final_path}"
     )
-    return 2 if failures else 0
+    return 0
 
 
 async def run(args: argparse.Namespace) -> int:
-    """Orchestrate the fetch run. Returns 0 ok, 2 retry failures, 1 fatal."""
+    """Orchestrate the fetch run. Returns 0 ok, 1 fatal (failed hours abort)."""
     try:
         return await _run(args)
     except Exception:
@@ -233,6 +241,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--log-level", default="INFO")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    try:
+        validate_symbol(str(args.symbol))
+    except ValueError as exc:
+        parser.error(str(exc))
     if not args.start < args.end:
         parser.error("--start must be before --end")
     if args.concurrency < 1 or args.concurrency > MAX_CONCURRENCY:

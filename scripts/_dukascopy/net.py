@@ -16,6 +16,7 @@ from scripts._dukascopy.codec import (
     build_hour_url,
     decompress_bi5,
     iter_ticks,
+    price_divisor_for,
 )
 
 USER_AGENT = "jbacktest-v2-dukascopy-fetcher/1.0 (+https://datafeed.dukascopy.com)"
@@ -99,7 +100,8 @@ async def _hour_bars(
     hour_start_ms = calendar.timegm(hour_utc.utctimetuple()) * 1000
     try:
         raw = decompress_bi5(payload)
-        return aggregate_ticks_to_m1(iter_ticks(raw, hour_start_ms))
+        divisor = price_divisor_for(symbol)
+        return aggregate_ticks_to_m1(iter_ticks(raw, hour_start_ms, divisor))
     except ValueError as exc:
         LOGGER.warning("skipping corrupt hour %s: %s", url, exc)
         if failures is not None:
@@ -117,6 +119,7 @@ async def fetch_day_bars(
     not_found: list[str] | None = None,
 ) -> list[Bar]:
     """Fetch all 24 hours concurrently, aggregating each hour inside its worker."""
+    price_divisor_for(symbol)
     if day_utc.tzinfo is not None:
         day_utc = day_utc.astimezone(UTC)
     day_start = datetime(day_utc.year, day_utc.month, day_utc.day, tzinfo=UTC)

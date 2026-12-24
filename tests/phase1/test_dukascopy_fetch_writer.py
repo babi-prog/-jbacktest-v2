@@ -15,6 +15,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from scripts.fetch_dukascopy import (
+    DEFAULT_OUTPUT_DIR,
     Bar,
     MonthParquetWriter,
     fetch_day_bars,
@@ -126,4 +127,42 @@ def test_run_skips_when_final_parquet_exists(tmp_path: Path) -> None:
     )
     assert asyncio.run(run(args)) == 0
     assert final.read_bytes() == b"existing-partition"
+    assert not (tmp_path / "XAUUSD.parquet.tmp").exists()
+
+
+def test_default_output_dir_points_at_output_data() -> None:
+    assert Path("output/data") == DEFAULT_OUTPUT_DIR
+
+
+def test_run_aborts_instead_of_publishing_on_failed_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def fake_fetch_day_bars(
+        client: object,
+        sem: object,
+        symbol: str,
+        day_utc: datetime,
+        *,
+        failures: list[str] | None = None,
+        not_found: list[str] | None = None,
+    ) -> list[Bar]:
+        assert failures is not None
+        failures.append("https://example.invalid/bad-hour")
+        ts = int(day_utc.timestamp() * 1000)
+        return [Bar(ts, 2000.0, 2001.0, 1999.0, 2000.5, 1.0)]
+
+    monkeypatch.setattr(
+        "scripts.fetch_dukascopy.fetch_day_bars", fake_fetch_day_bars
+    )
+    args = argparse.Namespace(
+        symbol="XAUUSD",
+        start=date(2024, 1, 1),
+        end=date(2024, 1, 2),
+        output_dir=tmp_path,
+        concurrency=10,
+        log_level="INFO",
+        dry_run=False,
+    )
+    assert asyncio.run(run(args)) == 1
+    assert not (tmp_path / "XAUUSD.parquet").exists()
     assert not (tmp_path / "XAUUSD.parquet.tmp").exists()
