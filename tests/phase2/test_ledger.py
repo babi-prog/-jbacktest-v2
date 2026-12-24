@@ -40,21 +40,29 @@ def open_short(ledger: Ledger, qty: float = 1.0, entry: float = 100.0, risk: flo
 
 
 @pytest.mark.parametrize(
-    ("symbol", "qty", "move", "expected"),
+    ("contract_size", "qty", "move", "expected"),
     [
-        ("XAUUSD", 1.0, 1.0, 100.0),
-        ("XAUUSD", 0.5, 1.0, 50.0),
-        ("EURUSD", 1.0, 0.0001, 10.0),
-        ("GBPUSD", 1.0, 0.0001, 10.0),
-        ("BTCUSD", 1.0, 1.0, 1.0),
-        ("NAS100", 1.0, 1.0, 1.0),
-        ("EURUSD", 2.0, -0.0002, -40.0),
+        (100.0, 1.0, 1.0, 100.0),  # XAUUSD-style
+        (100.0, 0.5, 1.0, 50.0),
+        (100_000.0, 1.0, 0.0001, 10.0),  # FX-style
+        (100_000.0, 0.5, 0.0002, 10.0),
+        (100_000.0, 2.0, -0.0002, -40.0),
+        (1.0, 1.0, 1.0, 1.0),  # index/crypto-style
+        (1.0, 2.0, 0.5, 1.0),
     ],
 )
-def test_long_pnl_math_per_symbol(
-    specs: dict[str, SymbolSpec], symbol: str, qty: float, move: float, expected: float
+def test_long_pnl_math_per_contract_size(
+    contract_size: float, qty: float, move: float, expected: float
 ) -> None:
-    ledger = Ledger(specs[symbol], 10_000.0)
+    spec = SymbolSpec(
+        symbol="SYNTH",
+        contract_size=contract_size,
+        tick_size=0.01,
+        spread=0.01,
+        leverage=100.0,
+        decimals=2,
+    )
+    ledger = Ledger(spec, 10_000.0)
     ledger.open_position(
         side=Side.LONG,
         qty=qty,
