@@ -202,7 +202,9 @@ class TradingDesk:
 
     # ------------------------------------------------------- bar-level events
     def trigger_pending(self, bar: Bar) -> BarTriggers:
-        return trigger_pending(bar, self._pending, self._spec, self._ledger, self._emit_fill)
+        return trigger_pending(
+            bar, self._pending, self._spec, self._ledger, self._emit_fill, self._emit_event
+        )
 
     def apply_protective(self, bar: Bar, skip_ids: Iterable[int] = ()) -> list[Trade]:
         return apply_protective(bar, self._spec, self._ledger, self._emit_close, skip_ids)

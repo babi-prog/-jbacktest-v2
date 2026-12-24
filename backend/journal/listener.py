@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
@@ -143,14 +144,19 @@ class JournalListener(EngineListener):
                 next_flush = time.monotonic() + self._flush_interval_s
                 continue
             kind = item[0]
-            if kind == "trade":
-                self._repo.insert_trade(self._session_id, self._symbol, item[1])
-            elif kind == "equity":
-                self._write_equity(item[1])
-            elif kind == "barrier":
-                self._write_equity(self._take_equity())
-                item[1].set()
-                next_flush = time.monotonic() + self._flush_interval_s
-            elif kind == "stop":
-                self._write_equity(self._take_equity())
-                return
+            try:
+                if kind == "trade":
+                    self._repo.insert_trade(self._session_id, self._symbol, item[1])
+                elif kind == "equity":
+                    self._write_equity(item[1])
+                elif kind == "barrier":
+                    self._write_equity(self._take_equity())
+                    next_flush = time.monotonic() + self._flush_interval_s
+                elif kind == "stop":
+                    self._write_equity(self._take_equity())
+                    return
+            except Exception:
+                logging.getLogger(__name__).exception("journal write failed: %s", kind)
+            finally:
+                if kind == "barrier":
+                    item[1].set()

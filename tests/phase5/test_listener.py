@@ -54,3 +54,25 @@ def test_listener_never_drops_trades_under_overflow(repo: JournalRepository) -> 
     listener.close()
     assert repo.list_trades("s1")[1] >= 11
     assert len(repo.equity_series("s1", 10000)) <= 15
+
+
+def test_listener_survives_poison_write(repo: JournalRepository) -> None:
+    repo.ensure_session("s1", "XAUUSD", 100, 1000.0)
+    original = repo.insert_trade
+    calls = {"n": 0}
+
+    def flaky(session_id, symbol, trade):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise RuntimeError("poison write")
+        return original(session_id, symbol, trade)
+
+    repo.insert_trade = flaky  # type: ignore[assignment]
+    listener = JournalListener(repo, "s1", "XAUUSD", 100, 1000.0)
+    try:
+        listener.on_trade_closed(_trade(1))
+        listener.on_trade_closed(_trade(2))
+        listener.flush()
+        assert repo.list_trades("s1")[1] == 1
+    finally:
+        listener.close()

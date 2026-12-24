@@ -275,7 +275,7 @@ class ReplaySession:
         if self._last_bar is None:
             return
         anchor = anchor_for(self._view_tf_s)
-        start = bucket_start(self._last_bar.ts, self._view_tf_s, anchor)
+        start = max(bucket_start(self._last_bar.ts, self._view_tf_s, anchor), self._start_ts)
         chunk = self._store.query_resampled(
             self._symbol, self._view_tf_s, start, self._last_bar.ts, limit=1, anchor_s=anchor
         )

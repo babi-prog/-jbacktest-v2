@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -84,6 +85,8 @@ def _print_failure(symbol: str, report: ValidationReport) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", args.symbol):
+        raise ConverterError(f"invalid symbol: {args.symbol!r}")
     files = collect_input_files(args.input)
     zone = normalize.resolve_source_zone(args.source_tz)
     out_dir: Path = args.out_dir

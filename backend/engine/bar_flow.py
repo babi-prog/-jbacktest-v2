@@ -62,12 +62,24 @@ def trigger_pending(
     spec: SymbolSpec,
     ledger: Ledger,
     emit_fill: FillCallback,
+    emit_event: EventCallback | None = None,
 ) -> BarTriggers:
     """Evaluate resting orders in order and fill triggered ones on ``bar``."""
     fills: list[Fill] = []
     opened: set[int] = set()
     for trigger in evaluate_pending(bar, pending, spec.spread):
         order = _pop_order(pending, trigger.order_id)
+        margin = required_margin(order.qty, spec.contract_size, trigger.fill_price, spec.leverage)
+        if len(ledger.positions) >= 20 or margin > ledger.free_margin:
+            if emit_event is not None:
+                emit_event(
+                    EngineEvent(
+                        "order_rejected",
+                        bar.ts,
+                        {"order_id": order.id, "reason": "max_positions_or_margin"},
+                    )
+                )
+            continue
         position = open_position(
             spec, ledger, order.side, order.qty, trigger.fill_price, bar.ts, order.sl, order.tp
         )
