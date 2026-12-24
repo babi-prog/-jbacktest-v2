@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -239,3 +239,91 @@ class TradeListOut(BaseModel):
 class CandleListOut(BaseModel):
     candles: list[CandleOut]
     has_more: bool
+
+
+# ------------------------------------------------------------------- journal
+class JournalTradeOut(BaseModel):
+    id: int
+    session_id: str
+    engine_trade_id: int
+    symbol: str
+    side: Side
+    qty: float
+    entry_ts: int
+    entry_price: float
+    exit_ts: int
+    exit_price: float
+    exit_reason: str
+    pnl_gross: float
+    commission: float
+    pnl_net: float
+    r_multiple: float | None
+    risk_amount: float
+    mae: float
+    mfe: float
+    bars_held: int
+    notes: str = ""
+    tags: list[str] = Field(default_factory=list)
+
+
+class JournalTradeListOut(BaseModel):
+    items: list[JournalTradeOut]
+    total: int
+
+
+class JournalTradePatch(BaseModel):
+    notes: str | None = Field(default=None, max_length=2000)
+    tags: list[Annotated[str, Field(max_length=24)]] | None = Field(
+        default=None, max_length=10
+    )
+
+
+class JournalSessionOut(BaseModel):
+    id: str
+    symbol: str
+    start_ts: int
+    initial_balance: float
+    created_at: int
+    trade_count: int
+    net_pnl: float
+
+
+class SideStatsOut(BaseModel):
+    trades: int
+    win_rate: float
+    net_pnl: float
+
+
+class JournalStatsOut(BaseModel):
+    trades: int
+    wins: int
+    losses: int
+    win_rate: float
+    net_pnl: float
+    gross_profit: float
+    gross_loss: float
+    profit_factor: float | None
+    expectancy: float
+    avg_win: float
+    avg_loss: float
+    avg_r: float | None
+    best_trade: float
+    worst_trade: float
+    max_drawdown_abs: float
+    max_drawdown_pct: float
+    max_consecutive_wins: int
+    max_consecutive_losses: int
+    avg_bars_held: float
+    long_stats: SideStatsOut
+    short_stats: SideStatsOut
+
+
+class EquityPointOut(BaseModel):
+    t: int
+    equity: float
+    balance: float
+    dd_pct: float
+
+
+class JournalEquityOut(BaseModel):
+    points: list[EquityPointOut]

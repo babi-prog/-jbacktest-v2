@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from backend.api.errors import ApiError
 from backend.config import Settings
 from backend.engine.registry import SessionEntry, SessionRegistry
+from backend.journal.repository import JournalRepository
 from backend.store.parquet_store import ParquetStore
 from backend.symbols import SymbolSpec
 
@@ -33,10 +34,15 @@ def get_specs(request: Request) -> dict[str, SymbolSpec]:
     return request.app.state.specs
 
 
+def get_journal_repo(request: Request) -> JournalRepository:
+    return request.app.state.journal_repo
+
+
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 StoreDep = Annotated[ParquetStore, Depends(get_store)]
 RegistryDep = Annotated[SessionRegistry, Depends(get_registry)]
 SpecsDep = Annotated[dict[str, SymbolSpec], Depends(get_specs)]
+JournalRepoDep = Annotated[JournalRepository, Depends(get_journal_repo)]
 
 
 def session_entry(registry: SessionRegistry, session_id: str) -> SessionEntry:

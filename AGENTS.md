@@ -44,3 +44,20 @@ jbacktest/
 - Implement ONLY the current phase's scope. Do not scaffold later phases.
 - When done: run every command in the phase's VERIFICATION section, paste the outputs, and STOP.
 - If a verification step fails, fix the cause; do not skip or mock around it.
+## Status: Phases 1-5 complete
+
+### Run commands
+Backend:
+```
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+Frontend:
+```
+cd frontend && npm run dev
+```
+Tests:
+```
+pytest tests -q -m "not slow"
+pytest tests/phase5/test_memory.py -q -m slow
+cd frontend && npm run typecheck && npm run lint && npm run test && npm run build
+```

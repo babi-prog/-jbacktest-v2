@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
 from backend.api.converters import (
@@ -12,7 +12,14 @@ from backend.api.converters import (
     session_state_out,
     step_response_out,
 )
-from backend.api.deps import RegistryDep, SettingsDep, SpecsDep, StoreDep, call_session
+from backend.api.deps import (
+    JournalRepoDep,
+    RegistryDep,
+    SettingsDep,
+    SpecsDep,
+    StoreDep,
+    call_session,
+)
 from backend.api.errors import ApiError
 from backend.api.schemas import (
     CandleListOut,
@@ -24,8 +31,11 @@ from backend.api.schemas import (
     StepResponseOut,
     ViewTfPatch,
 )
+from backend.engine.registry import SessionRegistry
 from backend.engine.replay import ReplaySession
 from backend.engine.timeframes import anchor_for, bucket_start, parse_tf
+from backend.journal.listener import JournalListener
+from backend.journal.repository import JournalRepository
 
 if TYPE_CHECKING:
     from backend.store.parquet_store import ParquetStore
@@ -35,6 +45,28 @@ router = APIRouter(prefix="/api", tags=["replay"])
 MAX_CANDLE_LIMIT = 2_000
 
 
+def _attach_journal(
+    request: Request,
+    registry: SessionRegistry,
+    repo: JournalRepository,
+    session_id: str,
+    session: ReplaySession,
+    initial_balance: float,
+) -> None:
+    repo.ensure_session(
+        session_id, session.symbol, session.start_ts, initial_balance
+    )
+    listener = JournalListener(
+        repo, session_id, session.symbol, session.start_ts, initial_balance
+    )
+    session.add_listener(listener)
+    listeners: dict[str, JournalListener] = request.app.state.journal_listeners
+    listeners[session_id] = listener
+    live = set(registry.ids())
+    for old_id in [sid for sid in listeners if sid not in live]:
+        listeners.pop(old_id).close()
+
+
 @router.post("/sessions", response_model=SessionStateOut, status_code=201)
 async def create_session(
     body: CreateSessionRequest,
@@ -42,6 +74,8 @@ async def create_session(
     registry: RegistryDep,
     specs: SpecsDep,
     settings: SettingsDep,
+    request: Request,
+    repo: JournalRepoDep,
 ) -> SessionStateOut:
     spec = specs.get(body.symbol)
     if spec is None:
@@ -75,6 +109,15 @@ async def create_session(
     except ValueError as exc:
         raise ApiError(400, str(exc), "invalid_session") from exc
     session_id = registry.create(session)
+    await run_in_threadpool(
+        _attach_journal,
+        request,
+        registry,
+        repo,
+        session_id,
+        session,
+        body.initial_balance,
+    )
     return session_state_out(session_id, session)
 
 
@@ -89,10 +132,18 @@ async def get_session_state(
 
 @router.delete("/sessions/{session_id}", status_code=204)
 async def delete_session(
-    session_id: str, registry: RegistryDep
+    session_id: str,
+    registry: RegistryDep,
+    request: Request,
+    repo: JournalRepoDep,
 ) -> Response:
     if not registry.delete(session_id):
         raise ApiError(404, f"session not found: {session_id}", "session_not_found")
+    listeners: dict[str, JournalListener] = request.app.state.journal_listeners
+    listener = listeners.pop(session_id, None)
+    if listener is not None:
+        await run_in_threadpool(listener.close)
+    await run_in_threadpool(repo.close_session, session_id)
     return Response(status_code=204)
 
 

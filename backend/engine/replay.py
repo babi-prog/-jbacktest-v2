@@ -143,6 +143,10 @@ class ReplaySession:
     def account(self) -> AccountSnapshot:
         return self._ledger.account()
 
+    def add_listener(self, listener: EngineListener) -> None:
+        """Attach a listener after construction (used once the session id is known)."""
+        self._emitter.add_listener(listener)
+
     # ------------------------------------------------------------------- step
     def step(self, n: int = 1, unit: str = "base") -> StepResult:
         """Advance ``n`` base bars or ``n`` view buckets (whichever ``unit`` says)."""

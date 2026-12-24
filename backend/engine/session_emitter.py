@@ -20,6 +20,9 @@ class SessionEmitter:
         self._listeners = list(listeners) if listeners else []
         self._active_acc: StepAccumulator | None = None
 
+    def add_listener(self, listener: EngineListener) -> None:
+        self._listeners.append(listener)
+
     def begin(self, acc: StepAccumulator) -> None:
         self._active_acc = acc
 
