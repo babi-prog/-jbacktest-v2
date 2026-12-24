@@ -95,6 +95,11 @@ def iter_ticks(
     for offset_ms, ask_raw, bid_raw, ask_vol, bid_vol in struct.iter_unpack(
         RECORD_FMT, raw
     ):
+        if offset_ms >= MS_PER_HOUR or ask_raw < bid_raw or bid_raw == 0:
+            raise ValueError(
+                f"implausible tick offset_ms={offset_ms} "
+                f"ask_raw={ask_raw} bid_raw={bid_raw}"
+            )
         yield Tick(
             ts_ms=hour_start_ms + offset_ms,
             ask=ask_raw / divisor,

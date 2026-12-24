@@ -107,6 +107,24 @@ def test_bad_record_length_rejected() -> None:
         list(iter_ticks(b"\x00" * 21, 0))
 
 
+def test_tick_offset_spill_rejected() -> None:
+    raw = make_record(3_600_000, 2000000, 1999000, 0.5, 0.5)
+    with pytest.raises(ValueError, match="implausible tick"):
+        list(iter_ticks(raw, HOUR_START_MS))
+
+
+def test_tick_crossed_book_rejected() -> None:
+    raw = make_record(0, 1999000, 2000000, 0.5, 0.5)
+    with pytest.raises(ValueError, match="implausible tick"):
+        list(iter_ticks(raw, HOUR_START_MS))
+
+
+def test_tick_zero_bid_rejected() -> None:
+    raw = make_record(0, 1000, 0, 0.5, 0.5)
+    with pytest.raises(ValueError, match="implausible tick"):
+        list(iter_ticks(raw, HOUR_START_MS))
+
+
 def test_timestamp_offset_applied() -> None:
     raw = make_record(61_500, 2000000, 1999000, 0.5, 0.5)
     ticks = list(iter_ticks(raw, HOUR_START_MS))
